@@ -69,9 +69,9 @@ class DualChannelCUSUM:
         )
         self._floor = max(self.config.min_intensity_threshold, self._wald)
         self._min_drift = 0.5 * math.log(self.config.intensity_surge_ratio)
-        self.res_threshold = np.full(n_dims, self._wald)
-        self.res_cusum = np.zeros(n_dims)
-        self.int_cusum = np.zeros(n_dims)
+        self.res_threshold: FloatArray = np.full(n_dims, self._wald, dtype=np.float64)
+        self.res_cusum: FloatArray = np.zeros(n_dims, dtype=np.float64)
+        self.int_cusum: FloatArray = np.zeros(n_dims, dtype=np.float64)
         self.alert_active: NDArray[np.bool_] = np.zeros(n_dims, dtype=bool)
         self._params: HawkesParams | None = None
         self.calibrate_from_null([], params)

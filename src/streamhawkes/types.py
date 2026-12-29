@@ -104,7 +104,10 @@ class HawkesParams:
     def stationary_intensity(self) -> FloatArray:
         if not self.is_stationary(tol=0.0):
             raise ValueError("Stationarity requires a spectral radius below 1")
-        return np.linalg.solve(np.eye(self.n_dims) - self.branching_matrix(), self.mu)
+        return np.asarray(
+            np.linalg.solve(np.eye(self.n_dims) - self.branching_matrix(), self.mu),
+            dtype=np.float64,
+        )
 
 
 @dataclass(frozen=True, slots=True)

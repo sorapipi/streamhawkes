@@ -4,6 +4,7 @@ import math
 from typing import Any
 
 import numpy as np
+from numpy.typing import NDArray
 
 from streamhawkes.backends import KernelBackend, get_backend
 from streamhawkes.types import Event, FloatArray, HawkesParams, IntensitySnapshot
@@ -39,7 +40,9 @@ class HawkesEngine:
         self.last_time = start_time
         self.r_state = np.zeros_like(self.params.beta)
         self.cum_compensator_since_dim_event = np.zeros_like(self.params.mu)
-        self.has_dim_reference = np.full(self.params.n_dims, start_time is not None, dtype=bool)
+        self.has_dim_reference: NDArray[np.bool_] = np.full(
+            self.params.n_dims, start_time is not None, dtype=bool
+        )
         self.total_compensator = np.zeros_like(self.params.mu)
         self.sum_log_intensity = 0.0
         self.event_count = 0
@@ -147,7 +150,7 @@ class HawkesEngine:
         flags = state["has_dim_reference"]
         if isinstance(flags, list) and not all(isinstance(x, (bool, np.bool_)) for x in flags):
             raise ValueError("Invalid has_dim_reference")
-        references = np.array(flags, copy=True)
+        references: NDArray[np.bool_] = np.array(flags, copy=True)
         if references.shape != shape or references.dtype != np.bool_:
             raise ValueError("Invalid has_dim_reference")
 
