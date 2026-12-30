@@ -10,6 +10,8 @@ workflow built with tools such as River, Merlion or PySAD starts with a choice o
 interval. StreamHawkes takes raw event times directly. For teams familiar with offline
 point-process experiments in tick or EasyTPP, it packages a specific exponential Hawkes model
 with stream ordering, online calibration, alerting, checkpoint recovery and offline diagnostics.
+To explore Hawkes cascades and Time-Rescaling Q–Q diagnostics interactively in the browser, try
+**[Point Process Playground](https://sorapipi.github.io/point-process-playground/)**.
 
 ## Install
 
@@ -210,6 +212,11 @@ Seed 42, full replay
 
 Evaluate optional Numba and Rust implementations of `KernelBackend` against the reference
 likelihood and checkpoint continuation tests. Keep NumPy as the default backend.
+
+## Related projects
+
+- **[Point Process Playground](https://sorapipi.github.io/point-process-playground/)** ([source](https://github.com/sorapipi/point-process-playground)) — Zero-backend interactive browser sandbox for univariate Hawkes trees, signed excitation/inhibition networks, hidden confounders, 2D ETAS aftershocks, and Time-Rescaling Q–Q / KS diagnostics.
+- **[spatio-ab](https://github.com/sorapipi/spatio-ab)** — Python design, simulation, and audit toolkit for switchback, cluster, and spatio-temporal experiments with carryover diagnostics, CUPED/CUPAC, and Always-Valid mSPRT (`pip install spatio-ab`).
 
 ## License
 

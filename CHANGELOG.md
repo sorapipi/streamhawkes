@@ -5,6 +5,14 @@ Version numbers follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-30
+
+### Changed
+
+- Completed PyPI packaging metadata (`authors`, `license-files`, `[project.urls]`, and Python 3.13 classifier).
+- Added GitHub Actions OIDC Trusted Publishing workflow (`.github/workflows/publish-pypi.yml`).
+- Added README cross-links to `point-process-playground` and `spatio-ab`.
+
 ## [0.1.0] - 2026-12-29
 
 ### Added

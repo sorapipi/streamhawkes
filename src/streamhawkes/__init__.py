@@ -42,7 +42,7 @@ from .stream import (
 )
 from .types import Event, HawkesParams, IntensitySnapshot
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 __all__ = [
     "CHECKPOINT_SCHEMA_VERSION",
