@@ -40,6 +40,7 @@ jobs:
           cd "$RUNNER_TEMP"
           "$RUNNER_TEMP/wheel-smoke/bin/python" -c "import streamhawkes; print(streamhawkes.__version__)"
           "$RUNNER_TEMP/wheel-smoke/bin/streamhawkes" bench --quick --scenario fraud_burst_pulse
+          "$RUNNER_TEMP/wheel-smoke/bin/streamhawkes" bench --suite empirical
       - name: Upload distributions
         uses: actions/upload-artifact@v4
         with:

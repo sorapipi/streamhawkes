@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-import argparse
-import json
+import sys
 import time
 from collections.abc import Callable, Sequence
-from dataclasses import asdict, dataclass
-from pathlib import Path
+from dataclasses import asdict, dataclass, field
+from functools import partial
 from typing import Any
 
 import numpy as np
@@ -16,7 +15,6 @@ from numpy.typing import NDArray
 from streamhawkes import (
     AnomalyCause,
     CUSUMConfig,
-    Event,
     HawkesEngine,
     HawkesParams,
     StepResult,
@@ -26,7 +24,21 @@ from streamhawkes import (
 )
 
 from .baselines import BaselineStep, FixedWindowEWMABaseline, FixedWindowZScoreBaseline
-from .scenarios import BenchmarkScenario, _orderflow_params, list_scenarios, load_scenario
+from .empirical import (
+    EMPIRICAL_SCENARIOS,
+    EmpiricalDiagnostics,
+    EmpiricalScenario,
+    EmpiricalWindow,
+    format_empirical_markdown,
+    run_empirical_benchmark,
+)
+from .scenarios import (
+    AnomalyWindow,
+    BenchmarkScenario,
+    _orderflow_params,
+    list_scenarios,
+    load_scenario,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,14 +77,29 @@ class BenchmarkRow:
 
 
 @dataclass(frozen=True)
+class EmpiricalRow(BenchmarkRow):
+    tp_alerts: int
+    fp_alerts: int
+    alert_snr: float
+    window_delays: dict[str, float | None]
+
+
+@dataclass(frozen=True)
 class BenchmarkSuiteResult:
     seed: int
     quick: bool
     rows: tuple[BenchmarkRow, ...]
     throughput: tuple[ThroughputResult, ...]
 
+    diagnostics: dict[str, EmpiricalDiagnostics] = field(default_factory=dict)
+
     def to_dict(self) -> dict[str, Any]:
         return {
+            **(
+                {"diagnostics": {k: asdict(v) for k, v in self.diagnostics.items()}}
+                if self.diagnostics
+                else {}
+            ),
             "seed": self.seed,
             "quick": self.quick,
             "rows": [asdict(row) for row in self.rows],
@@ -100,7 +127,7 @@ def average_precision(
 
 
 def _evaluate(
-    scenario: BenchmarkScenario,
+    scenario: BenchmarkScenario | EmpiricalScenario,
     detector: str,
     steps: Sequence[StepResult | BaselineStep],
     elapsed: float,
@@ -114,8 +141,8 @@ def _evaluate(
     the incident time spans, across all dimensions. Wrong-dimension alerts
     within an incident still count against point precision.
     """
-    windows = scenario.ground_truth_windows
-    grace = max(0.5, bucket_size)
+    windows: Sequence[AnomalyWindow | EmpiricalWindow] = scenario.ground_truth_windows
+    grace = 0.0 if isinstance(scenario, EmpiricalScenario) else max(0.5, bucket_size)
     labels: list[bool] = []
     scores: list[float] = []
     delays: dict[int, float] = {}
@@ -132,9 +159,16 @@ def _evaluate(
             dim, alert = step.event.dim, step.alert
             fired, score = alert is not None, step.combined_score
         scores.append(score)
-        match = None
+        match: AnomalyWindow | EmpiricalWindow | None = None
         in_incident = False
         for i, window in enumerate(windows):
+            if isinstance(window, EmpiricalWindow):
+                if window.matches(start, t):
+                    match = window
+                    in_incident = True
+                    if fired:
+                        delays.setdefault(i, t - window.start_time)
+                continue
             within = window.start_time <= t <= window.end_time + grace
             in_incident |= within
             if window.target_dims and dim not in window.target_dims:
@@ -154,7 +188,7 @@ def _evaluate(
             fp += 1
             continue
         tp += 1
-        if alert is not None:
+        if alert is not None and not isinstance(match, EmpiricalWindow):
             attribution = alert.attribution
             causes.append(attribution.primary_cause == match.expected_cause)
             if match.expected_cause == AnomalyCause.ENDOGENOUS_CROSS_CASCADE:
@@ -165,7 +199,7 @@ def _evaluate(
     detected = len(delays)
     missed = len(windows) - detected
     samples = list(delays.values())
-    return BenchmarkRow(
+    row = BenchmarkRow(
         scenario=scenario.name,
         detector=detector,
         n_events=len(scenario.events),
@@ -189,10 +223,24 @@ def _evaluate(
         throughput_events_per_sec=len(scenario.events) / elapsed,
     )
 
+    if isinstance(scenario, EmpiricalScenario):
+        return EmpiricalRow(
+            **asdict(row),
+            tp_alerts=tp,
+            fp_alerts=fp,
+            alert_snr=scenario.alert_snr(tp, fp),
+            window_delays={w.label: delays.get(i) for i, w in enumerate(windows)},
+        )
+    return row
 
-def _replay(scenario: BenchmarkScenario) -> list[BenchmarkRow]:
-    detector = StreamHawkes(
-        StreamHawkesConfig(
+
+def _replay(
+    scenario: BenchmarkScenario | EmpiricalScenario,
+) -> tuple[list[BenchmarkRow], list[StepResult], StreamHawkes]:
+    if isinstance(scenario, EmpiricalScenario):
+        config = scenario.config()
+    else:
+        config = StreamHawkesConfig(
             dimensions=scenario.dim_names,
             warmup_events=scenario.warmup_events,
             decay_scales=scenario.decay_scales,
@@ -201,14 +249,17 @@ def _replay(scenario: BenchmarkScenario) -> list[BenchmarkRow]:
             # A common short-pulse alternative with limited evidence carry-over.
             cusum=CUSUMConfig(residual_rate_multiplier=5.0, cusum_cap_factor=1.5),
         )
-    )
+    detector = StreamHawkes(config)
     begin = time.perf_counter()
     steps = [step for event in scenario.events for step in detector.update_detailed(event)]
     steps.extend(detector.flush_detailed())
     elapsed = time.perf_counter() - begin
     # Match baseline comparison time to the last *accepted* warmup event.
     boundary = steps[scenario.warmup_events - 1].event.timestamp
-    rows = [_evaluate(scenario, "streamhawkes", steps[scenario.warmup_events :], elapsed)]
+    if isinstance(scenario, EmpiricalScenario):
+        boundary = scenario.scoring_start
+    steps = steps[scenario.warmup_events :]
+    rows = [_evaluate(scenario, "streamhawkes", steps, elapsed)]
     for name, cls in (("zscore", FixedWindowZScoreBaseline), ("ewma", FixedWindowEWMABaseline)):
         for size in scenario.recommended_bucket_sizes:
             baseline = cls(bucket_size=size, n_dims=len(scenario.dim_names))
@@ -225,7 +276,7 @@ def _replay(scenario: BenchmarkScenario) -> list[BenchmarkRow]:
                     bucket_size=size,
                 )
             )
-    return rows
+    return rows, steps, detector
 
 
 def benchmark_throughput(*, seed: int = 42, quick: bool = False) -> tuple[ThroughputResult, ...]:
@@ -236,31 +287,47 @@ def benchmark_throughput(*, seed: int = 42, quick: bool = False) -> tuple[Throug
     streams = {key: simulate_hawkes(p, seed=seed, max_events=n) for key, p in models.items()}
     results = []
 
-    def measure(key: str, label: str, update: Callable[[Event], object]) -> None:
-        events = streams[key]
+    def measure(key: str, label: str, run: Callable[[], object]) -> None:
         params = models[key]
         begin = time.perf_counter()
-        for event in events:
-            update(event)
+        run()
         elapsed = time.perf_counter() - begin
         results.append(
             ThroughputResult(label, params.n_dims, params.n_kernels, n, elapsed, n / elapsed)
         )
 
+    def steps(key: str, engine: HawkesEngine) -> None:
+        for event in streams[key]:
+            engine.step(event)
+
+    def observe(key: str, detector: StreamHawkes) -> None:
+        for event in streams[key]:
+            detector.observe(event.timestamp, event.dim, event.weight)
+
     for key, params in models.items():
-        measure(key, f"engine_{key}", HawkesEngine(params).step)
+        engine = HawkesEngine(params)
+        measure(key, f"engine_{key}", partial(steps, key, engine))
     for key, adaptive in (("univariate", False), ("multivariate_3d", False), ("univariate", True)):
         model = models[key]
-        detector = StreamHawkes(
-            StreamHawkesConfig(
-                dimensions=model.n_dims,
-                initial_params=model,
-                warmup_events=0,
-                enable_online_refit=adaptive,
-            )
+        config = StreamHawkesConfig(
+            dimensions=model.n_dims,
+            initial_params=model,
+            warmup_events=0,
+            enable_online_refit=adaptive,
         )
         mode = "adaptive" if adaptive else "steady"
-        measure(key, f"streamhawkes_{key}_{mode}", detector.update)
+        events = streams[key]
+        times = np.fromiter((e.timestamp for e in events), dtype=np.float64)
+        dims = np.fromiter((e.dim for e in events), dtype=np.intp)
+        weights = np.fromiter((e.weight for e in events), dtype=np.float64)
+        single, batch = StreamHawkes(config), StreamHawkes(config)
+
+        measure(key, f"streamhawkes_{key}_{mode}", partial(observe, key, single))
+        measure(
+            key,
+            f"streamhawkes_{key}_batch_{mode}",
+            partial(batch.observe_batch, times, dims, weights),
+        )
     return tuple(results)
 
 
@@ -270,13 +337,28 @@ def run_benchmark(
     seed: int = 42,
     quick: bool = False,
     include_throughput: bool = True,
+    suite: str = "synthetic",
 ) -> BenchmarkSuiteResult:
-    names = list_scenarios() if scenarios is None else scenarios
-    rows = tuple(
-        row for name in names for row in _replay(load_scenario(name, seed=seed, quick=quick))
-    )
-    throughput = benchmark_throughput(seed=seed, quick=quick) if include_throughput else ()
-    return BenchmarkSuiteResult(seed, quick, rows, throughput)
+    if suite not in ("synthetic", "empirical", "all"):
+        raise ValueError(f"Unknown suite: {suite}")
+    synthetic = list_scenarios() if suite != "empirical" else ()
+    empirical = EMPIRICAL_SCENARIOS if suite != "synthetic" else ()
+    available = synthetic + empirical
+    names = available if scenarios is None else scenarios
+    if any(name not in available for name in names):
+        raise ValueError("Expected all or a selection from " + ", ".join(available))
+    rows = [
+        row
+        for name in names
+        if name in synthetic
+        for row in _replay(load_scenario(name, seed=seed, quick=quick))[0]
+    ]
+    throughput = benchmark_throughput(seed=seed, quick=quick) if include_throughput and rows else ()
+    selected = [name for name in names if name in empirical]
+    if not selected:
+        return BenchmarkSuiteResult(seed, quick, tuple(rows), throughput)
+    real = run_empirical_benchmark(selected)
+    return BenchmarkSuiteResult(seed, quick, (*rows, *real.rows), throughput, real.diagnostics)
 
 
 def _number(value: float | None) -> str:
@@ -285,10 +367,13 @@ def _number(value: float | None) -> str:
 
 def format_markdown_table(result: BenchmarkSuiteResult) -> str:
     """Render fractions and event-time delays in seconds, with missing values as dashes."""
+    mode = f"Seed {result.seed}, {'quick' if result.quick else 'full'} replay"
+    if result.diagnostics and all(isinstance(r, EmpiricalRow) for r in result.rows):
+        mode = "Full empirical replay"
     lines = [
         "## Scenario Comparison",
         "",
-        f"Seed {result.seed}, {'quick' if result.quick else 'full'} replay",
+        mode,
         "",
         "| Scenario | Detector | Detection rate | Mean delay (s) | Median (s) | P95 (s) | "
         "Window F1 | Precision | Recall | F1 | PR-AUC | FAR | Attribution accuracy | "
@@ -315,6 +400,8 @@ def format_markdown_table(result: BenchmarkSuiteResult) -> str:
             + " | ".join(map(_number, metrics))
             + f" | {row.throughput_events_per_sec:,.0f} |"
         )
+    if result.diagnostics:
+        lines.extend(["", format_empirical_markdown(result)])
     if result.throughput:
         lines.extend(
             [
@@ -334,23 +421,11 @@ def format_markdown_table(result: BenchmarkSuiteResult) -> str:
 
 
 def _main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--scenario", default="all", help="all or comma-separated scenario names")
-    parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--quick", action="store_true")
-    parser.add_argument("--json", type=Path, metavar="PATH")
-    args = parser.parse_args()
-    names = None if args.scenario == "all" else [s.strip() for s in args.scenario.split(",")]
-    if names and any(name not in list_scenarios() for name in names):
-        parser.error("Expected all or a selection from " + ", ".join(list_scenarios()))
-    if args.seed < 0:
-        parser.error("seed must be non-negative")
-    result = run_benchmark(names, seed=args.seed, quick=args.quick)
-    if args.json:
-        args.json.write_text(
-            json.dumps(result.to_dict(), indent=2, allow_nan=False) + "\n", encoding="utf-8"
-        )
-    print(format_markdown_table(result))
+    from streamhawkes.cli import main
+
+    status = main(["bench", *sys.argv[1:]])
+    if status:
+        raise SystemExit(status)
 
 
 if __name__ == "__main__":

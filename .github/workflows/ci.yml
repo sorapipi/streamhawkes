@@ -25,9 +25,13 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -m pip install -e ".[dev]"
-      - run: ruff check src tests examples
+      - run: ruff check src tests examples scripts
       - run: mypy src
       - run: pytest -v
+      - run: python scripts/fetch_empirical_datasets.py --verify-only
       - run: python -m build
+      - run: python -m pip install twine
+      - run: twine check --strict dist/*
       - run: streamhawkes bench --quick --scenario fraud_burst_pulse --html bench_smoke.html
+      - run: streamhawkes bench --suite empirical --html bench_empirical_smoke.html
       - run: python examples/quickstart_orderflow.py

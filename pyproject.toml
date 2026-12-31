@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "streamhawkes"
-version = "0.1.1"
+version = "0.2.0"
 description = "Streaming multivariate Hawkes processes with exponential kernels"
 authors = [{name = "StreamHawkes contributors"}]
 readme = "README.md"
@@ -40,6 +40,9 @@ numba = ["numba>=0.59"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+"streamhawkes.benchmarks.data" = ["*.csv", "*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

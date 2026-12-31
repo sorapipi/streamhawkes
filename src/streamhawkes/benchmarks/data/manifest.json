@@ -1,0 +1,111 @@
+{
+  "usgs_ridgecrest_aftershocks": {
+    "file": "usgs_ridgecrest_2019.csv",
+    "retrieved_utc": "2026-12-31",
+    "rows": 1874,
+    "bytes": 100953,
+    "sha256": "0767616d7825941783f01de4c283ba991700e657ec171595992f43c94b8837fe",
+    "source_url": "https://earthquake.usgs.gov/fdsnws/event/1/query?format=csv&starttime=2018-01-01T00%3A00%3A00&endtime=2019-07-06T08%3A00%3A00&minlatitude=35.2&maxlatitude=36.3&minlongitude=-118.2&maxlongitude=-117.1&minmagnitude=1.9&orderby=time-asc&eventtype=earthquake",
+    "query": {
+      "format": "csv",
+      "starttime": "2018-01-01T00:00:00",
+      "endtime": "2019-07-06T08:00:00",
+      "minlatitude": "35.2",
+      "maxlatitude": "36.3",
+      "minlongitude": "-118.2",
+      "maxlongitude": "-117.1",
+      "minmagnitude": "1.9",
+      "orderby": "time-asc",
+      "eventtype": "earthquake"
+    },
+    "source_sha256": "2b0d15944d8402cbd431e88178a2f3660ba6dc3dc4c6b3f2de836478ecfdde1b",
+    "license": "USGS ComCat. USGS-produced data are US public domain. Credit source networks.",
+    "notice_url": "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits",
+    "start_utc": "2018-01-01T00:00:00Z",
+    "end_utc": "2019-07-06T08:00:00Z",
+    "pre_rupture_events": 168,
+    "warmup_events": 100,
+    "duration": 47635200,
+    "scoring_start": 38120034.26,
+    "rule": "First 24 h from each catalog origin, clipped at query end, [start, end). Compare first five M6.4-window alerts with remaining alerts in that window.",
+    "windows": [
+      {
+        "label": "ci38443183",
+        "origin_utc": "2019-07-04T17:33:49.000Z",
+        "start_time": 47496829.0,
+        "end_time": 47583229.0
+      },
+      {
+        "label": "ci38457511",
+        "origin_utc": "2019-07-06T03:19:53.040Z",
+        "start_time": 47618393.04,
+        "end_time": 47635200
+      }
+    ]
+  },
+  "binance_btcusdt_trades": {
+    "file": "binance_btcusdt_trades.csv",
+    "retrieved_utc": "2026-12-31",
+    "rows": 2695,
+    "bytes": 109951,
+    "sha256": "2e966145bd4459ce3c760523d18fc17751a8a4d4e7791a85b050ebc67ba99258",
+    "source_url": "https://data.binance.vision/data/spot/daily/aggTrades/BTCUSDT/BTCUSDT-aggTrades-2024-08-05.zip",
+    "checksum_url": "https://data.binance.vision/data/spot/daily/aggTrades/BTCUSDT/BTCUSDT-aggTrades-2024-08-05.zip.CHECKSUM",
+    "source_sha256": "ba052cf0c7e0079457a3c358740ceaf5808ef3ee40246bec02a3187aa2a322d7",
+    "query": {},
+    "license": "Binance public spot market archive. No separate redistribution license verified. Data are not relicensed under the software MIT license.",
+    "notice_url": "https://github.com/binance/binance-public-data",
+    "start_utc": "2024-08-05T21:40:30Z",
+    "end_utc": "2024-08-05T21:42:55Z",
+    "duration": 145,
+    "scoring_start": 40,
+    "warmup_events": 367,
+    "first_id": "3103835620",
+    "last_id": "3103838314",
+    "selection": "Contiguous [start, end) UTC excerpt selected for abrupt, high-count pulses. Aggregate trade ID, original BTC quantity, buyer maker means sell aggressor.",
+    "rule": "Non-overlapping [start, end) 5 s bins anchored at slice start. From 40 s flag count/5 >= 5 * (first 40 s count/40). Merge gaps strictly below 10 s.",
+    "counts_5s": [
+      133,
+      29,
+      22,
+      13,
+      45,
+      14,
+      75,
+      36,
+      11,
+      7,
+      9,
+      31,
+      19,
+      25,
+      99,
+      36,
+      42,
+      56,
+      52,
+      238,
+      92,
+      106,
+      149,
+      706,
+      324,
+      217,
+      44,
+      38,
+      27
+    ],
+    "windows": [
+      {
+        "label": "pulse_1",
+        "start_time": 95,
+        "end_time": 100
+      },
+      {
+        "label": "pulse_2",
+        "start_time": 115,
+        "end_time": 125
+      }
+    ]
+  }
+}

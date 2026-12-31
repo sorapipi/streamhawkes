@@ -1,2 +1,3 @@
 include CHANGELOG.md
 include examples/quickstart_orderflow.py
+include scripts/fetch_empirical_datasets.py

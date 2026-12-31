@@ -455,6 +455,7 @@ _BENCH_BODY = """
 <section><h2>Scenario metrics</h2><p>Scroll horizontally for all metrics.
 A dash indicates an unavailable measurement.</p>
 <div class="scroll"><table id="metrics"></table></div></section>
+<section id="empirical" hidden></section>
 <section id="serial"><h2>Single-core throughput · events/s</h2>
 <p>Serial updates on pre-generated inputs across all workloads. Setup time excluded.</p>
 <canvas id="speed" aria-label="Single-core throughput by workload"></canvas>
@@ -512,13 +513,15 @@ function draw(){
 function comparison(id,items){
   const table=byId(id);table.replaceChildren();
   if(!items.length)return;
-  const keys=Object.keys(items[0]);
+  const keys=[...new Set(items.flatMap(item=>Object.keys(item)))];
   const body=headings(table,keys.map(nice));
   for(const row of items){
     const tr=body.insertRow();
     for(const key of keys){
       const v=row[key],td=tr.insertCell();
-      if(key.endsWith('accuracy')&&v!=null){
+      if(key==='window_delays'&&v){
+        td.textContent=Object.entries(v).map(([k,s])=>k+' '+fmt(s)+' s').join(', ');
+      }else if(key.endsWith('accuracy')&&v!=null){
         add(td,'span',pct(v),'badge'+(v>=.9?' good':''));
       }else if(key==='detector'&&v==='streamhawkes'){
         add(td,'span',v,'badge');
@@ -528,13 +531,35 @@ function comparison(id,items){
     }
   }
 }
+function diagnostics(name){
+  const panel=byId('empirical');
+  panel.replaceChildren();panel.hidden=true;
+  for(const [scenario,d] of Object.entries(data.diagnostics||{})){
+    if(name&&scenario!==name)continue;
+    panel.hidden=false;
+    add(panel,'h2',nice(scenario));
+    add(panel,'p','Duplicate timestamps '+fmt(d.duplicate_timestamp_count)+
+      ' / jittered '+fmt(d.jittered_count)+' / spectral radius '+fmt(d.spectral_radius,6)+
+      ' / fits including warmup '+fmt(d.refit_count)+' / frozen '+fmt(d.frozen_events_skipped));
+    add(panel,'p','First hit starts a new episode: '+Object.entries(d.first_hit_is_episode_start)
+      .map(([k,v])=>k+' '+(v??'missed')).join(', '));
+    const a=d.seismic;
+    if(a)add(panel,'p','M6.4 onset '+nice(a.onset_cause||'-')+'. Mean endogenous share '+
+      fmt(a.onset_mean_endogenous_share)+' (first five alerts) to '+
+      fmt(a.cascade_mean_endogenous_share)+' (remaining '+fmt(a.cascade_alerts)+' alerts).');
+    for(const [dim,causes] of Object.entries(d.attribution_counts)){
+      add(panel,'h3',nice(dim));
+      add(panel,'p',Object.entries(causes).map(([k,v])=>nice(k)+' '+fmt(v)).join(' / '));
+    }
+  }
+}
 function selectScenario(name){
   selected=name;
   for(const button of byId('scenarios').children){
     button.setAttribute('aria-pressed',String(button.value===name));
   }
   rows=data.rows.filter(r=>!name||r.scenario===name);
-  comparison('metrics',rows);draw();
+  comparison('metrics',rows);diagnostics(name);draw();
 }
 for(const name of ['',...scenarios]){
   const b=add(byId('scenarios'),'button',nice(name)||'All scenarios');

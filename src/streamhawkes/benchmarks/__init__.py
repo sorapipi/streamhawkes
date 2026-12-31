@@ -3,12 +3,22 @@
 from typing import TYPE_CHECKING, Any
 
 from .baselines import BaselineStep, FixedWindowEWMABaseline, FixedWindowZScoreBaseline
+from .empirical import (
+    EMPIRICAL_SCENARIOS,
+    EmpiricalDiagnostics,
+    EmpiricalScenario,
+    SeismicAttributionAudit,
+    format_empirical_markdown,
+    load_empirical_scenario,
+    run_empirical_benchmark,
+)
 from .scenarios import AnomalyWindow, BenchmarkScenario, list_scenarios, load_scenario
 
 if TYPE_CHECKING:
     from .runner import (
         BenchmarkRow,
         BenchmarkSuiteResult,
+        EmpiricalRow,
         ThroughputResult,
         average_precision,
         benchmark_throughput,
@@ -22,6 +32,14 @@ __all__ = [
     "BenchmarkRow",
     "BenchmarkScenario",
     "BenchmarkSuiteResult",
+    "EMPIRICAL_SCENARIOS",
+    "EmpiricalDiagnostics",
+    "EmpiricalRow",
+    "EmpiricalScenario",
+    "SeismicAttributionAudit",
+    "format_empirical_markdown",
+    "load_empirical_scenario",
+    "run_empirical_benchmark",
     "FixedWindowEWMABaseline",
     "FixedWindowZScoreBaseline",
     "ThroughputResult",

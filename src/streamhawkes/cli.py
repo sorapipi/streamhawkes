@@ -14,6 +14,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any, TextIO
 
+from .benchmarks.empirical import EMPIRICAL_SCENARIOS
 from .benchmarks.runner import format_markdown_table, run_benchmark
 from .benchmarks.scenarios import list_scenarios
 from .config import StreamHawkesConfig
@@ -58,8 +59,11 @@ def _parser() -> argparse.ArgumentParser:
     detect.add_argument("--quiet", action="store_true", help="suppress stdout alerts")
 
     bench = commands.add_parser("bench", help="compare event-time and bucket detectors")
+    bench.add_argument("--suite", choices=("synthetic", "empirical", "all"), default="synthetic")
     bench.add_argument(
-        "--scenario", default="all", help="all or a subset of " + ", ".join(list_scenarios())
+        "--scenario",
+        default="all",
+        help="all or a subset of " + ", ".join(list_scenarios() + EMPIRICAL_SCENARIOS),
     )
     bench.add_argument("--seed", type=int, default=42)
     bench.add_argument("--quick", action="store_true")
@@ -217,9 +221,9 @@ def _detect(args: argparse.Namespace) -> None:
 def _bench(args: argparse.Namespace) -> None:
     _distinct(args.json, args.html)
     names = None if args.scenario == "all" else [s.strip() for s in args.scenario.split(",")]
-    if names and any(s not in list_scenarios() for s in names):
-        raise ValueError("Expected all or a selection from " + ", ".join(list_scenarios()))
-    result = run_benchmark(names, seed=args.seed, quick=args.quick)
+    if args.seed < 0:
+        raise ValueError("seed must be non-negative")
+    result = run_benchmark(names, seed=args.seed, quick=args.quick, suite=args.suite)
     if args.json:
         args.json.write_text(
             json.dumps(result.to_dict(), indent=2, allow_nan=False) + "\n", encoding="utf-8"

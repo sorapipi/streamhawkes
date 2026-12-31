@@ -217,6 +217,9 @@ def test_suite_serialization_and_throughput(suite):
         "streamhawkes_univariate_steady",
         "streamhawkes_multivariate_3d_steady",
         "streamhawkes_univariate_adaptive",
+        "streamhawkes_univariate_batch_steady",
+        "streamhawkes_multivariate_3d_batch_steady",
+        "streamhawkes_univariate_batch_adaptive",
     }
     for row in suite.throughput:
         assert row.n_events == 2000
@@ -276,5 +279,5 @@ def test_runner_selection_and_json(tmp_path, monkeypatch, capsys):
     _main()
     data = json.loads(path.read_text(encoding="utf-8"))
     assert data["quick"] and data["seed"] == 7
-    assert len(data["rows"]) == 10 and len(data["throughput"]) == 5
+    assert len(data["rows"]) == 10 and len(data["throughput"]) == 8
     assert "orderflow_cross_cascade" not in capsys.readouterr().out

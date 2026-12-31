@@ -23,6 +23,7 @@ from .detection import (
     DualChannelCUSUM,
     StepResult,
 )
+from .detection.attribution import BatchResult
 from .detector import StreamHawkes, StreamHawkesStats
 from .stream import (
     CHECKPOINT_SCHEMA_VERSION,
@@ -42,13 +43,14 @@ from .stream import (
 )
 from .types import Event, HawkesParams, IntensitySnapshot
 
-__version__ = "0.1.1"
+__version__ = "0.2.0"
 
 __all__ = [
     "CHECKPOINT_SCHEMA_VERSION",
     "Alert",
     "AnomalyCause",
     "Attribution",
+    "BatchResult",
     "CUSUMConfig",
     "CalibrationConfig",
     "DedupStats",

@@ -15,6 +15,21 @@ def _exponent(beta: FloatArray, dt: float) -> FloatArray:
         return -beta * dt
 
 
+def batch_factors(
+    beta: FloatArray, times: FloatArray, last_time: float | None
+) -> tuple[FloatArray, FloatArray, FloatArray]:
+    """Precompute one ordered chunk. Online refits preserve the decay bank."""
+    with np.errstate(over="ignore", under="ignore"):
+        dt: FloatArray = np.diff(times, prepend=times[0] if last_time is None else last_time)
+        if not np.isfinite(dt).all() or np.any(dt < 0):
+            raise ValueError("dt must be finite and non-negative")
+        gaps = dt[:, None, None]
+        exponent = -beta * gaps
+        decays: FloatArray = np.exp(exponent)
+        factors: FloatArray = np.where(gaps == 0.0, 0.0, -np.expm1(exponent) / beta)
+    return dt, decays, factors
+
+
 def _intensity(r_state: FloatArray, mu: FloatArray, alpha: FloatArray) -> FloatArray:
     excitation: FloatArray = np.einsum("ijm,jm->i", alpha, r_state)
     return mu + excitation

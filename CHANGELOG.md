@@ -5,6 +5,22 @@ Version numbers follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-31
+
+### Added
+
+- `observe_batch` and `observe_batch_detailed` accept aligned event columns.
+  `BatchResult` exposes released events, pre-event intensities, scores and alerts.
+- Bundled offline benchmarks for USGS Ridgecrest earthquakes and Binance BTCUSDT
+  aggregate trades, with a provenance manifest and `scripts/fetch_empirical_datasets.py`
+  for fetching or verifying the data.
+- `streamhawkes bench --suite synthetic|empirical|all` selects the benchmark suite.
+  Empirical diagnostics include per-window delays, alert SNR and attribution counts.
+- README previews of both interactive replays, with batch throughput measurements
+  and a guide to interpreting the empirical results.
+- CI verification of bundled data, empirical HTML output and distribution metadata,
+  plus an empirical smoke test of the installed wheel before PyPI publication.
+
 ## [0.1.1] - 2026-12-30
 
 ### Changed

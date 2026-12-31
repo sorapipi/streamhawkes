@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from enum import Enum
 
 import numpy as np
+from numpy.typing import NDArray
 
 from streamhawkes.stream import EnginePhase
 from streamhawkes.types import Event, FloatArray, IntensitySnapshot
@@ -45,6 +46,23 @@ class Alert:
     is_episode_start: bool
     attribution: Attribution
     event_id: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class BatchResult:
+    """Ordered outputs released by one batch, excluding any still-buffered tail."""
+
+    timestamps: FloatArray
+    dims: NDArray[np.intp]
+    weights: FloatArray
+    residual_scores: FloatArray
+    intensity_scores: FloatArray
+    combined_scores: FloatArray
+    intensities_before: FloatArray
+    is_alert: NDArray[np.bool_]
+    alerts: tuple[Alert, ...]
+    n_ingested: int
+    n_emitted: int
 
 
 @dataclass(frozen=True, slots=True)
